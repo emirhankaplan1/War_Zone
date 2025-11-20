@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>DELTA ZONE: HARDCORE</title>
+    <link href="https://fonts.googleapis.com/css2?family=Black+Ops+One&family=Chakra+Petch:wght@400;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+    
+    <style>
+        :root { --primary: #5f8c58; --accent: #f1c40f; --bg: #0a0c0a; --panel: rgba(10, 20, 10, 0.95); --border: #3e5c38; --font-main: 'Share Tech Mono'; --font-title: 'Black Ops One'; }
+        body { margin: 0; overflow: hidden; background-color: var(--bg); font-family: var(--font-main); user-select: none; touch-action: none; -webkit-tap-highlight-color: transparent; }
+        body::after { content: " "; display: block; position: absolute; top: 0; left: 0; bottom: 0; right: 0; background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.1) 50%), linear-gradient(90deg, rgba(255, 0, 0, 0.03), rgba(0, 255, 0, 0.01), rgba(0, 0, 255, 0.03)); z-index: 999; background-size: 100% 2px, 3px 100%; pointer-events: none; }
+        canvas { display: block; position: absolute; top: 0; left: 0; z-index: 1; }
+
+        /* ARAYÜZ GENEL */
+        .overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: var(--panel); display: flex; flex-direction: column; justify-content: center; align-items: center; z-index: 100; transition: opacity 0.3s; padding: 10px; box-sizing: border-box; }
+        .hidden { display: none !important; }
+
+        h1 { font-family: var(--font-title); color: var(--primary); font-size: 40px; letter-spacing: 3px; margin: 5px 0; text-shadow: 2px 2px 0px #000; border-bottom: 2px solid var(--primary); }
+        h2 { color: var(--accent); font-family: 'Chakra Petch'; margin: 10px 0; }
+
+        /* BUTONLAR */
+        .menu-btn { font-family: var(--font-title); background: var(--primary); color: #050505; border: none; padding: 12px 30px; font-size: 20px; cursor: pointer; margin: 8px; clip-path: polygon(10% 0, 100% 0, 90% 100%, 0% 100%); transition: 0.2s; width: 220px; }
+        .menu-btn:active { transform: scale(0.95); background: #fff; }
+        .menu-btn.secondary { background: transparent; border: 2px solid var(--primary); color: var(--primary); }
+        
+        .nav-bar { display: flex; gap: 10px; margin-bottom: 10px; }
+
+        /* GÖREV SEÇİMİ */
+        .level-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(60px, 1fr)); gap: 10px; width: 100%; max-width: 600px; max-height: 50vh; overflow-y: auto; padding: 10px; }
+        .level-card { background: #151a15; border: 1px solid var(--border-color); aspect-ratio: 1; display: flex; justify-content: center; align-items: center; font-size: 20px; font-weight: bold; color: #fff; cursor: pointer; transition: 0.2s; position: relative; }
+        .level-card:hover { border-color: var(--accent); background: #1e261e; }
+        .level-card.locked { opacity: 0.4; cursor: not-allowed; background: #000; border-color: #333; color: #555; }
+        .level-card.completed { border-color: var(--primary); color: var(--primary); }
+        .level-card.current { border-color: var(--accent); box-shadow: 0 0 10px var(--accent); color: var(--accent); }
+
+        /* LİSTELER */
+        .scroll-container { display: flex; gap: 10px; overflow-x: auto; width: 100%; max-width: 800px; padding: 10px; scrollbar-width: none; }
+        .item-card { background: rgba(0,0,0,0.3); border: 1px solid #444; border-radius: 10px; padding: 10px; min-width: 120px; text-align: center; cursor: pointer; position: relative; display: flex; flex-direction: column; align-items: center; }
+        .item-card.selected { border: 2px solid var(--accent); background: rgba(241, 196, 15, 0.1); }
+        .item-card.locked { opacity: 0.5; filter: grayscale(1); }
+        .item-icon { font-size: 30px; margin-bottom: 5px; }
+        .item-name { font-family: 'Chakra Petch'; font-weight: 700; font-size: 14px; color: #fff; }
+        .item-stats { font-size: 10px; color: #aaa; margin: 5px 0; }
+        .item-price { font-size: 12px; font-weight: bold; color: #000; background: var(--accent); padding: 2px 8px; clip-path: polygon(10% 0, 100% 0, 100% 100%, 0% 100%); }
+
+        /* PARA */
+        .currency-display { font-size: 20px; color: var(--accent); font-weight: bold; background: #151a15; padding: 5px 15px; border: 1px solid var(--border-color); display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+        .add-xp-btn { background: var(--primary); color: black; border: none; width: 24px; height: 24px; font-size: 18px; font-weight: bold; cursor: pointer; display: flex; justify-content: center; align-items: center; }
+
+        /* HUD */
+        #hud { position: absolute; top: 10px; left: 10px; z-index: 10; pointer-events: none; }
+        .hud-panel { background: rgba(0,0,0,0.6); border: 1px solid var(--primary); padding: 8px; width: 180px; }
+        .bar-container { margin-bottom: 4px; }
+        .bar-label { font-size: 10px; color: #aaa; display: flex; justify-content: space-between; }
+        .progress-bar { width: 100%; height: 6px; background: #111; }
+        .progress-fill { height: 100%; background: var(--primary); }
+        #topInfo { position: absolute; top: 10px; width: 100%; text-align: center; pointer-events: none; z-index: 10; }
+        #levelTitleDisplay { font-family: var(--font-title); color: var(--accent); font-size: 20px; }
+
+        /* KONTROLLER */
+        #controls { pointer-events: none; }
+        .joystick-area { position: absolute; bottom: 30px; width: 120px; height: 120px; border: 2px dashed rgba(255, 255, 255, 0.1); border-radius: 50%; z-index: 20; pointer-events: auto; }
+        .stick { position: absolute; top: 50%; left: 50%; width: 50px; height: 50px; background: rgba(95, 140, 88, 0.5); border-radius: 50%; transform: translate(-50%, -50%); pointer-events: none; border: 1px solid var(--primary); }
+        #joystickLeft { left: 30px; } #joystickRight { right: 30px; }
+        #reloadBtn { position: absolute; bottom: 160px; right: 50px; width: 60px; height: 60px; background: rgba(0,0,0,0.5); border: 2px solid var(--accent); border-radius: 50%; color: var(--accent); font-size: 24px; font-weight: bold; display: flex; justify-content: center; align-items: center; z-index: 20; cursor: pointer; pointer-events: auto; }
+        
+        /* BANKA */
+        #adOverlay { z-index: 200; background: black; text-align: center; }
+        .loader { border: 5px solid #f3f3f3; border-top: 5px solid #5f8c58; border-radius: 50%; width: 50px; height: 50px; animation: spin 1s linear infinite; margin: 20px auto; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        .ad-card { background: #151a15; border: 1px solid var(--primary); padding: 20px; text-align: center; width: 250px; cursor: pointer; transition: 0.2s; margin-top: 20px; }
+        .ad-card:hover { background: #1e261e; border-color: var(--accent); }
+
+        #reloadMsg { position: absolute; top: 60%; left: 50%; transform: translate(-50%, -50%); color: #e74c3c; font-family: var(--font-title); font-size: 24px; background: rgba(0,0,0,0.8); padding: 5px; display: none; z-index: 15; }
+        #damageOverlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: radial-gradient(circle, transparent 40%, #500 100%); opacity: 0; pointer-events: none; z-index: 5; transition: opacity 0.1s; }
+    </style>
+</head>
+<body>
+
+    <div id="damageOverlay"></div>
+
+    <div id="hud" class="hidden">
+        <div class="hud-panel">
+            <div class="bar-container">
+                <div class="bar-label"><span>ZIRH</span> <span id="hpText">100%</span></div>
+                <div class="progress-bar"><div id="hpFill" class="progress-fill" style="background:#c0392b; width:100%"></div></div>
+            </div>
+            <div class="bar-container">
+                <div class="bar-label"><span>MÜHİMMAT</span> <span id="ammoText">30</span></div>
+                <div class="progress-bar"><div id="ammoFill" class="progress-fill" style="background:#f1c40f; width:100%"></div></div>
+            </div>
+        </div>
+    </div>
+
+    <div id="topInfo" class="hidden">
+        <div id="levelTitleDisplay">OPERASYON 1</div>
+        <div style="font-size:14px; color:#888; background:black; display:inline-block; padding:2px 8px; margin-top:2px;">HEDEF: <span id="enemyCount" style="color:#fff;">0</span></div>
+    </div>
+
+    <div id="reloadMsg">ŞARJÖR...</div>
+    <div id="controls" class="hidden">
+        <div id="joystickLeft" class="joystick-area"><div class="stick" id="stickLeft"></div></div>
+        <div id="joystickRight" class="joystick-area"><div class="stick" id="stickRight"></div></div>
+        <div id="reloadBtn" onclick="reload()">R</div>
+    </div>
+
+    <div id="mainMenu" class="overlay">
+        <h1>DELTA ZONE</h1>
+        <div class="currency-display"><span id="totalXp">0</span> XP <button class="add-xp-btn" onclick="openBank()">+</button></div>
+        
+        <button class="menu-btn" onclick="playLatestLevel()">SON GÖREV</button>
+        <div class="nav-bar">
+            <button class="menu-btn secondary" onclick="openLevelSelect()">GÖREVLER</button>
+            <button class="menu-btn secondary" onclick="openCharSelect()">EKİP</button>
+        </div>
+        <button class="menu-btn secondary" onclick="openWeaponSelect()">CEPHANELİK</button>
+    </div>
+
+    <div id="levelSelectScreen" class="overlay hidden">
+        <h2>GÖREV SEÇİMİ</h2>
+        <div class="level-grid" id="levelGrid"></div>
+        <button class="menu-btn secondary" onclick="showScreen('mainMenu')">GERİ</button>
+    </div>
+
+    <div id="charScreen" class="overlay hidden">
+        <h2>OPERATÖR SEÇİMİ</h2>
+        <div class="scroll-container" id="charList"></div>
+        <p id="charMsg" style="color:var(--accent); height:20px; font-size:14px;"></p>
+        <button class="menu-btn secondary" onclick="showScreen('mainMenu')">GERİ</button>
+    </div>
+
+    <div id="weaponScreen" class="overlay hidden">
+        <h2>CEPHANELİK</h2>
+        <div class="scroll-container" id="weaponList"></div>
+        <p id="weapMsg" style="color:var(--accent); height:20px; font-size:14px;"></p>
+        <button class="menu-btn secondary" onclick="showScreen('mainMenu')">GERİ</button>
+    </div>
+
+    <div id="bankScreen" class="overlay hidden">
+        <h2>İKMAL HATTI</h2>
+        <div class="ad-card" onclick="watchAd()">
+            <div style="font-size: 40px;">📺</div>
+            <div style="font-weight:bold; margin:10px 0; color:white;">REKLAM İZLE</div>
+            <div style="color:var(--accent); font-size:20px; font-weight:bold;">+50 XP</div>
+        </div>
+        <button class="menu-btn secondary" onclick="showScreen('mainMenu')">İPTAL</button>
+    </div>
+
+    <div id="adOverlay" class="overlay hidden"><h2>BAĞLANIYOR...</h2><div class="loader"></div></div>
+
+    <div id="levelEndScreen" class="overlay hidden">
+        <h1 style="color:var(--accent);">GÖREV BAŞARILI</h1>
+        <p style="color:#fff;" id="levelEndText">Bölge Temizlendi.</p>
+        <h2 id="bonusMsg" style="color:var(--primary); display:none; font-size:24px; border:1px solid var(--primary); padding:5px 20px;">BOSS ÖDÜLÜ: +100 XP</h2>
+        <button class="menu-btn" onclick="nextLevel()">DEVAM ET</button>
+    </div>
+
+    <div id="gameOverScreen" class="overlay hidden">
+        <h1 style="color:#c0392b;">GÖREV BAŞARISIZ</h1>
+        <p style="font-size:18px; color:#aaa;">Kazanılan: 0 XP</p>
+        <button class="menu-btn" onclick="showScreen('mainMenu')">ÜSSE DÖN</button>
+    </div>
+
+    <div id="victoryScreen" class="overlay hidden">
+        <h1 style="color:#3498db;">ZAFER!</h1>
+        <p style="color:#fff;">Tüm görevler tamamlandı.</p>
+        <button class="menu-btn" onclick="returnToMenu()">ANA MENÜ</button>
+    </div>
+
+    <canvas id="gameCanvas"></canvas>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        function resize() { canvas.width = window.innerWidth; canvas.height = window.innerHeight; }
+        window.addEventListener('resize', resize); resize();
+
+        const STORAGE_KEY = 'DeltaZone_Hardcore_V1';
+        const MAX_AMMO = 30;
+        const RELOAD_TIME = 1500;
+        const FIRE_RATE = 120;
+        const BULLET_SPEED = 20;
+        const AD_REWARD_XP = 50; // Reklam ödülü 50 XP
+
+        // --- VERİLER ---
+        const CHARACTERS = [
+            { id: 0, name: 'RECRUIT', icon: '👮', price: 0,    color: '#5f8c58', hp: 100, speed: 4.0 },
+            { id: 1, name: 'VIPER',   icon: '🐍', price: 1000, color: '#3498db', hp: 70,  speed: 5.5 },
+            { id: 2, name: 'IRONCLAD',icon: '🛡️', price: 2500, color: '#7f8c8d', hp: 200, speed: 3.0 },
+            { id: 3, name: 'GHOST',   icon: '👻', price: 5000, color: '#f1c40f', hp: 90,  speed: 4.5 },
+            { id: 4, name: 'PHANTOM', icon: '☠️', price: 10000,color: '#e74c3c', hp: 150, speed: 5.0 }
+        ];
+
+        const WEAPONS = [
+            { id: 0, name: 'M4A1', icon: '⌖', price: 0, dmg: 1, rate: 120, color: '#ffeb3b', desc:'Standart' },
+            { id: 1, name: 'MP5',  icon: '🧬', price: 1500, dmg: 0.7, rate: 80, color: '#00ffff', desc:'Seri Atış' },
+            { id: 2, name: 'AK-47',icon: '🩸', price: 3000, dmg: 2, rate: 160, color: '#ff5722', desc:'Yüksek Hasar' },
+            { id: 3, name: 'SHOTGUN',icon: '💥', price: 5000, dmg: 3, rate: 600, color: '#fff', desc:'Yakın Mesafe' },
+            { id: 4, name: 'LASER',icon: '⚡', price: 8000, dmg: 0.5, rate: 40, color: '#e040fb', desc:'Lazer Işını' },
+            { id: 5, name: 'SNIPER',icon: '🔭', price: 12000, dmg: 10, rate: 900, color: '#ffff00', desc:'Tek Atış' },
+            { id: 6, name: 'PLASMA',icon: '🌀', price: 18000, dmg: 4, rate: 150, color: '#00ff00', desc:'Plazma Topu' },
+            { id: 7, name: 'MINIGUN',icon: '⚙️', price: 25000, dmg: 0.8, rate: 30, color: '#ff9800', desc:'Mermi Yağmuru' },
+            { id: 8, name: 'RAILGUN',icon: '🔋', price: 40000, dmg: 20, rate: 1200, color: '#00bcd4', desc:'Delici Vuruş' },
+            { id: 9, name: 'OMEGA',  icon: '☢️', price: 75000, dmg: 5, rate: 80, color: '#f44336', desc:'Yok Edici' }
+        ];
+
+        const LEVELS = [];
+        for(let i=1; i<=50; i++){
+            let type='standard', kills=5+Math.floor(i*1.2), spawn=Math.max(400, 2200-(i*30));
+            if(i%10===0){ type=i===50?'finalboss':'boss'; kills=1; spawn=0; }
+            else if(i%5===0) type='tank';
+            else if(i>10 && i%3===0) type='runner';
+            LEVELS.push({ id:i, kills:kills, spawnRate:spawn, type:type, enemyHp:1+Math.floor(i/4), enemySpeed:1.5+(i*0.05) });
+        }
+
+        let playerData = { xp: 0, unlockedChars: [0], selectedCharId: 0, unlockedWeapons: [0], selectedWeaponId: 0, maxLevel: 1 };
+        
+        let gameRunning = false, currentLevelIndex = 0, killsInLevel = 0;
+        let player = { x:0, y:0, hp:100, maxHp:100, speed:4, color:'#fff', angle:0, ammo:30, maxAmmo:30, reloading:false };
+        let currentWeapon = WEAPONS[0];
+        let bullets=[], enemies=[], particles=[], bloodStains=[], rainDrops=[];
+        let lastShotTime=0, lastSpawnTime=0, keys={w:false,a:false,s:false,d:false}, mouse={x:0,y:0}, camera={x:0,y:0};
+        let joystickLeft={active:false,dx:0,dy:0,id:null}, joystickRight={active:false,dx:0,dy:0,id:null}; const joyRadius=60;
+
+        function loadData() {
+            try { const s=localStorage.getItem(STORAGE_KEY); if(s) playerData={...playerData, ...JSON.parse(s)}; } catch(e){}
+            document.getElementById('totalXp').innerText = playerData.xp;
+        }
+        function saveData() { localStorage.setItem(STORAGE_KEY, JSON.stringify(playerData)); document.getElementById('totalXp').innerText = playerData.xp; }
+
+        function showScreen(id) {
+            document.querySelectorAll('.overlay').forEach(el => el.classList.add('hidden'));
+            document.getElementById('hud').classList.add('hidden');
+            document.getElementById('topInfo').classList.add('hidden');
+            document.getElementById('controls').classList.add('hidden');
+            if(id) document.getElementById(id).classList.remove('hidden');
+            
+            if(id==='charScreen') renderCharShop();
+            if(id==='weaponScreen') renderWeaponShop();
+            if(id==='levelSelectScreen') renderLevelSelect();
+        }
+
+        function openBank() { showScreen('bankScreen'); }
+        function closeBank() { showScreen('mainMenu'); }
+        function openCharSelect() { showScreen('charScreen'); }
+        function openWeaponSelect() { showScreen('weaponScreen'); }
+        function openLevelSelect() { showScreen('levelSelectScreen'); }
+
+        function watchAd() {
+            document.getElementById('adOverlay').classList.remove('hidden');
+            setTimeout(() => {
+                document.getElementById('adOverlay').classList.add('hidden');
+                playerData.xp += AD_REWARD_XP; saveData(); alert(`${AD_REWARD_XP} XP Eklendi!`);
+                closeBank();
+            }, 2000);
+        }
+
+        function renderCharShop() {
+            const list = document.getElementById('charList'); list.innerHTML = '';
+            CHARACTERS.forEach(item => {
+                const unlocked = playerData.unlockedChars.includes(item.id);
+                const selected = playerData.selectedCharId === item.id;
+                const div = document.createElement('div');
+                div.className = `item-card ${selected?'selected':''} ${!unlocked?'locked':''}`;
+                div.innerHTML = `<div class="item-icon">${item.icon}</div><div class="item-name" style="color:${item.color}">${item.name}</div><div class="item-stats">HP:${item.hp} HIZ:${item.speed}</div><div class="item-price">${unlocked?(selected?"SEÇİLDİ":"SEÇ"):item.price+" XP"}</div>${!unlocked?'<div style="position:absolute;top:5px;right:5px;">🔒</div>':''}`;
+                div.onclick = () => {
+                    if(unlocked) { playerData.selectedCharId = item.id; saveData(); renderCharShop(); }
+                    else if(playerData.xp >= item.price) { if(confirm("Satın al?")) { playerData.xp-=item.price; playerData.unlockedChars.push(item.id); playerData.selectedCharId=item.id; saveData(); renderCharShop(); } }
+                    else document.getElementById('charMsg').innerText = "Yetersiz XP";
+                };
+                list.appendChild(div);
+            });
+        }
+
+        function renderWeaponShop() {
+            const list = document.getElementById('weaponList'); list.innerHTML = '';
+            WEAPONS.forEach(item => {
+                const unlocked = playerData.unlockedWeapons.includes(item.id);
+                const selected = playerData.selectedWeaponId === item.id;
+                const div = document.createElement('div');
+                div.className = `item-card ${selected?'selected':''} ${!unlocked?'locked':''}`;
+                div.innerHTML = `<div class="item-icon">${item.icon}</div><div class="item-name" style="color:${item.color}">${item.name}</div><div class="item-stats">DMG:${item.dmg} HIZ:${item.rate}ms</div><div class="item-price">${unlocked?(selected?"SEÇİLDİ":"SEÇ"):item.price+" XP"}</div>${!unlocked?'<div style="position:absolute;top:5px;right:5px;">🔒</div>':''}`;
+                div.onclick = () => {
+                    if(unlocked) { playerData.selectedWeaponId = item.id; saveData(); renderWeaponShop(); }
+                    else if(playerData.xp >= item.price) { if(confirm("Satın al?")) { playerData.xp-=item.price; playerData.unlockedWeapons.push(item.id); playerData.selectedWeaponId=item.id; saveData(); renderWeaponShop(); } }
+                    else document.getElementById('weapMsg').innerText = "Yetersiz XP";
+                };
+                list.appendChild(div);
+            });
+        }
+
+        function renderLevelSelect() {
+            const grid = document.getElementById('levelGrid'); grid.innerHTML = '';
+            for(let i=1; i<=50; i++) {
+                const div = document.createElement('div');
+                const locked = i > playerData.maxLevel;
+                div.className = `level-card ${locked?'locked':''} ${i<playerData.maxLevel?'completed':''} ${i==playerData.maxLevel?'current':''}`;
+                div.innerText = i;
+                if(!locked) div.onclick = () => { currentLevelIndex = i-1; startLevel(); };
+                grid.appendChild(div);
+            }
+        }
+
+        function playLatestLevel() {
+            currentLevelIndex = playerData.maxLevel - 1;
+            startLevel();
+        }
+
+        function startLevel() {
+            showScreen(null);
+            document.getElementById('hud').classList.remove('hidden');
+            document.getElementById('topInfo').classList.remove('hidden');
+            if('ontouchstart' in window) document.getElementById('controls').classList.remove('hidden');
+            
+            resize();
+
+            const char = CHARACTERS.find(c => c.id === playerData.selectedCharId);
+            currentWeapon = WEAPONS.find(w => w.id === playerData.selectedWeaponId);
+            
+            player.hp = char.hp; player.maxHp = char.hp; player.speed = char.speed; player.color = char.color;
+            player.ammo = 30; player.reloading = false;
+            
+            player.x = canvas.width/2; 
+            player.y = canvas.height/2;
+
+            let lvl = LEVELS[currentLevelIndex];
+            killsInLevel = 0; bullets = []; enemies = []; particles = [];
+            document.getElementById('levelTitleDisplay').innerText = `BÖLÜM ${lvl.id}: ${lvl.type.toUpperCase()}`;
+            
+            if(lvl.type.includes('boss')) spawnBoss();
+            if(lvl.env === 'rain') initRain();
+
+            gameRunning = true; updateGameUI(); loop();
+        }
+
+        function spawnEnemy() {
+            if(!gameRunning || LEVELS[currentLevelIndex].type.includes('boss')) return;
+            let lvl = LEVELS[currentLevelIndex];
+            let hp=lvl.enemyHp, sp=lvl.enemySpeed, sz=15, col='#e74c3c', shoot=false;
+            if(lvl.type=='runner'){sp*=1.5; hp=1; col='#e67e22';}
+            else if(lvl.type=='tank'){sp*=0.6; hp*=3; sz=25; col='#27ae60';}
+            else if(lvl.type=='shooter'){sp*=0.8; shoot=true; col='#f1c40f';}
+            
+            let ex, ey; if(Math.random()<0.5){ ex=Math.random()<0.5?-50:canvas.width+50; ey=Math.random()*canvas.height;} else{ ex=Math.random()*canvas.width; ey=Math.random()<0.5?-50:canvas.height+50;}
+            enemies.push({x:ex, y:ey, hp:hp, maxHp:hp, speed:sp, size:sz, color:col, canShoot:shoot, lastShot:Date.now(), isBoss:false});
+        }
+
+        function spawnBoss() {
+            let hp=50+(currentLevelIndex*10), sz=40, sp=1.2;
+            if(LEVELS[currentLevelIndex].type == 'finalboss') { hp=300; sz=70; sp=2; }
+            enemies.push({x:canvas.width/2, y:-100, hp:hp, maxHp:hp, speed:sp, size:sz, color:'#8e44ad', canShoot:true, isBoss:true, lastShot:Date.now()});
+        }
+
+        function update() {
+            if(!gameRunning) return;
+            let lvl = LEVELS[currentLevelIndex];
+            if(lvl.spawnRate>0 && Date.now()-lastSpawnTime > lvl.spawnRate) {
+                if(killsInLevel+enemies.length < lvl.kills+2) spawnEnemy();
+                lastSpawnTime = Date.now();
+            }
+
+            let mx=0, my=0;
+            if(keys.w)my=-1; if(keys.s)my=1; if(keys.a)mx=-1; if(keys.d)mx=1;
+            if(joystickLeft.active) { mx=joystickLeft.dx/joyRadius; my=joystickLeft.dy/joyRadius; }
+            player.x += mx*player.speed; player.y += my*player.speed;
+            player.x = Math.max(20, Math.min(canvas.width-20, player.x));
+            player.y = Math.max(20, Math.min(canvas.height-20, player.y));
+
+            if(joystickRight.active) { player.angle = Math.atan2(joystickRight.dy, joystickRight.dx); shoot(); }
+            else if(!joystickLeft.active && (mx!=0||my!=0)) player.angle = Math.atan2(my, mx);
+            else if(!joystickLeft.active) player.angle = Math.atan2(mouse.y-player.y, mouse.x-player.x);
+            if (!joystickRight.active && keys.mouseDown) shoot();
+
+            for(let i=bullets.length-1; i>=0; i--){
+                let b=bullets[i]; b.x+=b.vx; b.y+=b.vy; b.life--;
+                if(b.isEnemy && Math.hypot(b.x-player.x, b.y-player.y)<15) {
+                    player.hp-=10; bullets.splice(i,1); hitEffect();
+                    if(player.hp<=0) gameOver(); continue;
+                }
+                if(b.life<=0) bullets.splice(i,1);
+            }
+
+            for(let i=enemies.length-1; i>=0; i--){
+                let e=enemies[i], ang=Math.atan2(player.y-e.y, player.x-e.x);
+                if(e.canShoot && Math.hypot(player.x-e.x, player.y-e.y)<300) {}
+                else { e.x+=Math.cos(ang)*e.speed; e.y+=Math.sin(ang)*e.speed; }
+                if(e.canShoot && Date.now()-e.lastShot>2000) {
+                    bullets.push({x:e.x,y:e.y,vx:Math.cos(ang)*8,vy:Math.sin(ang)*8,life:80,isEnemy:true}); e.lastShot=Date.now();
+                }
+                for(let j=bullets.length-1; j>=0; j--){
+                    if(bullets[j].isEnemy) continue;
+                    if(Math.hypot(e.x-bullets[j].x, e.y-bullets[j].y) < e.size) {
+                        e.hp -= currentWeapon.dmg; 
+                        bullets.splice(j,1); createParticles(e.x,e.y,e.color);
+                        if(e.hp<=0) {
+                            enemies.splice(i,1);
+                            // BOSS MU YOKSA NORMAL Mİ?
+                            if(e.isBoss) {
+                                finishLevel(); // Boss öldü, bölüm bitti.
+                            } else {
+                                killsInLevel++; 
+                                updateGameUI(); 
+                                if(killsInLevel >= lvl.kills) finishLevel(); // Hedef tamam, bölüm bitti.
+                            }
+                        }
+                        break;
+                    }
+                }
+                if(Math.hypot(e.x-player.x, e.y-player.y) < e.size+15) { player.hp-=1; hitEffect(); if(player.hp<=0) gameOver(); }
+            }
+            particles.forEach((p,i) => { p.x+=p.vx; p.y+=p.vy; p.life-=0.05; if(p.life<=0) particles.splice(i,1); });
+            if(lvl.env === 'rain') updateRain();
+        }
+
+        function draw() {
+            ctx.fillStyle = LEVELS[currentLevelIndex].env === 'night' ? '#020202' : '#0a0a0a';
+            ctx.fillRect(0,0,canvas.width,canvas.height);
+            ctx.save(); ctx.translate(camera.x, camera.y);
+            
+            ctx.strokeStyle = '#1a1a1a'; ctx.lineWidth = 2;
+            for(let x=0; x<canvas.width; x+=60) { ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,canvas.height); ctx.stroke(); }
+            for(let y=0; y<canvas.height; y+=60) { ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(canvas.width,y); ctx.stroke(); }
+
+            bloodStains.forEach(b => { ctx.fillStyle=`rgba(100,0,0,${b.alpha})`; ctx.beginPath(); ctx.arc(b.x,b.y,b.size,0,Math.PI*2); ctx.fill(); });
+            bullets.forEach(b => { ctx.fillStyle = b.isEnemy ? '#ff3333' : currentWeapon.color; ctx.beginPath(); ctx.arc(b.x, b.y, 4, 0, Math.PI*2); ctx.fill(); });
+            enemies.forEach(e => {
+                ctx.save(); ctx.translate(e.x,e.y); ctx.rotate(Math.atan2(player.y-e.y, player.x-e.x));
+                ctx.fillStyle = e.color; ctx.beginPath(); ctx.arc(0,0,e.size,0,Math.PI*2); ctx.fill();
+                ctx.fillStyle = '#111'; ctx.fillRect(5,5,e.size,5);
+                if(e.isBoss) { ctx.fillStyle='red'; ctx.fillRect(-20,-e.size-10,40,4); ctx.fillStyle='#0f0'; ctx.fillRect(-20,-e.size-10,40*(e.hp/e.maxHp),4); }
+                ctx.restore();
+            });
+
+            if(gameRunning) {
+                ctx.save(); ctx.translate(player.x,player.y); ctx.rotate(player.angle);
+                ctx.fillStyle = player.color; ctx.shadowBlur=10; ctx.shadowColor=player.color;
+                ctx.beginPath(); ctx.arc(0,0,15,0,Math.PI*2); ctx.fill(); ctx.shadowBlur=0;
+                ctx.fillStyle = '#2e7d32'; ctx.fillRect(-10, -15, 20, 30);
+                ctx.fillStyle = '#111'; ctx.fillRect(0,5,30,6);
+                ctx.restore();
+            }
+            particles.forEach(p => { ctx.globalAlpha=p.life; ctx.fillStyle=p.color; ctx.fillRect(p.x,p.y,3,3); ctx.globalAlpha=1.0; });
+            
+            if(LEVELS[currentLevelIndex].env==='night') {
+                const grad = ctx.createRadialGradient(player.x,player.y,150,player.x,player.y,600);
+                grad.addColorStop(0,'rgba(0,0,0,0)'); grad.addColorStop(1,'rgba(0,0,0,0.95)');
+                ctx.fillStyle=grad; ctx.fillRect(0,0,canvas.width,canvas.height);
+            }
+            if(LEVELS[currentLevelIndex].env==='rain') { ctx.fillStyle = 'rgba(174,194,224,0.5)'; rainDrops.forEach(r => ctx.fillRect(r.x, r.y, 2, 10)); }
+            ctx.restore();
+            if(camera.x!==0) { camera.x*=0.8; camera.y*=0.8; if(Math.abs(camera.x)<0.5) camera={x:0,y:0}; }
+        }
+
+        function shoot() {
+            if(player.reloading || player.ammo<=0) { if(player.ammo<=0) reload(); return; }
+            if(Date.now()-lastShotTime > currentWeapon.rate) {
+                let spread = (Math.random()-0.5)*0.1;
+                bullets.push({x:player.x, y:player.y, vx:Math.cos(player.angle+spread)*BULLET_SPEED, vy:Math.sin(player.angle+spread)*BULLET_SPEED, life:60, isEnemy:false});
+                player.ammo--; updateGameUI(); lastShotTime=Date.now(); camera.x=(Math.random()-0.5)*5; camera.y=(Math.random()-0.5)*5;
+            }
+        }
+        function reload() { if(!player.reloading) { player.reloading=true; document.getElementById('reloadMsg').style.display='block'; setTimeout(()=>{player.ammo=MAX_AMMO; player.reloading=false; document.getElementById('reloadMsg').style.display='none'; updateGameUI();}, RELOAD_TIME); } }
+        function hitEffect() { updateGameUI(); document.getElementById('damageOverlay').style.opacity = 0.6; setTimeout(() => document.getElementById('damageOverlay').style.opacity = 0, 150); }
+        function createParticles(x,y,c) { for(let i=0;i<5;i++) particles.push({x:x,y:y,color:c,life:1,vx:(Math.random()-0.5)*8,vy:(Math.random()-0.5)*8}); if(c!='#ffff00') { bloodStains.push({x:x,y:y,size:5+Math.random()*10,alpha:0.6}); if(bloodStains.length>100) bloodStains.shift(); } }
+        function initRain() { rainDrops=[]; for(let i=0;i<100;i++) rainDrops.push({x:Math.random()*canvas.width, y:Math.random()*canvas.height, speed:10+Math.random()*10}); }
+        function updateRain() { rainDrops.forEach(r=>{ r.y+=r.speed; r.x-=2; if(r.y>canvas.height){r.y=-10;r.x=Math.random()*canvas.width;} }); }
+        
+        function finishLevel() {
+            gameRunning=false;
+            bloodStains=[];
+            let bonus = 0;
+            
+            // Sadece 10 ve katları olan bölümlerde ödül ver
+            if(LEVELS[currentLevelIndex].id % 10 === 0) {
+                bonus = 100;
+                document.getElementById('bonusMsg').style.display = 'block';
+                document.getElementById('bonusMsg').innerText = "BOSS ÖDÜLÜ: +100 XP";
+            } else {
+                document.getElementById('bonusMsg').style.display = 'none';
+            }
+
+            playerData.xp += bonus; // Sadece bonus ekle, sessionXp zaten 0
+            
+            if(currentLevelIndex + 1 >= playerData.maxLevel) playerData.maxLevel = currentLevelIndex + 2;
+            saveData();
+            
+            if(currentLevelIndex+1>=LEVELS.length) showScreen('victoryScreen'); else {
+                document.getElementById('levelEndText').innerText = `BÖLÜM ${LEVELS[currentLevelIndex].id} TAMAMLANDI`;
+                showScreen('levelEndScreen');
+            }
+        }
+        function gameOver() { gameRunning=false; saveData(); showScreen('gameOverScreen'); }
+        function nextLevel() { currentLevelIndex++; player.hp = Math.min(player.maxHp, player.hp + 20); startLevel(); }
+        function returnToMenu() { gameRunning=false; loadData(); showScreen('mainMenu'); }
+        
+        function updateGameUI() {
+            let hpPct = (player.hp/player.maxHp)*100;
+            document.getElementById('hpFill').style.width = Math.max(0, hpPct) + '%';
+            document.getElementById('hpText').innerText = Math.floor(player.hp);
+            document.getElementById('ammoFill').style.width = (player.ammo/MAX_AMMO*100)+'%';
+            document.getElementById('ammoText').innerText = player.ammo;
+            
+            let remaining = LEVELS[currentLevelIndex].type.includes('boss') ? "BOSS" : Math.max(0, LEVELS[currentLevelIndex].kills - killsInLevel);
+            document.getElementById('enemyCount').innerText = remaining;
+        }
+
+        window.addEventListener('mousemove', e => { mouse.x=e.clientX; mouse.y=e.clientY; });
+        window.addEventListener('mousedown', () => keys.mouseDown = true);
+        window.addEventListener('mouseup', () => keys.mouseDown = false);
+        window.addEventListener('keydown', e => { if(e.key=='w')keys.w=true; if(e.key=='a')keys.a=true; if(e.key=='s')keys.s=true; if(e.key=='d')keys.d=true; if(e.key=='r')reload(); });
+        window.addEventListener('keyup', e => { if(e.key=='w')keys.w=false; if(e.key=='a')keys.a=false; if(e.key=='s')keys.s=false; if(e.key=='d')keys.d=false; });
+        
+        const joyL = document.getElementById('joystickLeft'), joyR = document.getElementById('joystickRight');
+        const stickL = document.getElementById('stickLeft'), stickR = document.getElementById('stickRight');
+        function handleTouch(e, type) {
+            if (!gameRunning) return;
+            e.preventDefault();
+            for (let i = 0; i < e.changedTouches.length; i++) {
+                let t = e.changedTouches[i];
+                let rL=joyL.getBoundingClientRect(), rR=joyR.getBoundingClientRect();
+                if(type=='start' && t.clientX<window.innerWidth/2 && !joystickLeft.active) { joystickLeft.id=t.identifier; joystickLeft.active=true; joystickLeft.cx=rL.left+rL.width/2; joystickLeft.cy=rL.top+rL.height/2; }
+                if ((type=='move'||type=='start') && t.identifier==joystickLeft.id) {
+                    let dx=t.clientX-joystickLeft.cx, dy=t.clientY-joystickLeft.cy, dist=Math.min(Math.hypot(dx,dy), joyRadius), ang=Math.atan2(dy,dx);
+                    joystickLeft.dx=Math.cos(ang)*dist; joystickLeft.dy=Math.sin(ang)*dist;
+                    stickL.style.transform=`translate(${joystickLeft.dx}px,${joystickLeft.dy}px)`;
+                }
+                if((type=='end'||type=='cancel') && t.identifier==joystickLeft.id) { joystickLeft.active=false; stickL.style.transform=`translate(0,0)`; }
+                if(type=='start' && t.clientX>window.innerWidth/2 && !joystickRight.active) { joystickRight.id=t.identifier; joystickRight.active=true; joystickRight.cx=rR.left+rR.width/2; joystickRight.cy=rR.top+rR.height/2; }
+                if ((type=='move'||type=='start') && t.identifier==joystickRight.id) {
+                    let dx=t.clientX-joystickRight.cx, dy=t.clientY-joystickRight.cy, dist=Math.min(Math.hypot(dx,dy), joyRadius), ang=Math.atan2(dy,dx);
+                    joystickRight.dx=Math.cos(ang)*dist; joystickRight.dy=Math.sin(ang)*dist;
+                    stickR.style.transform=`translate(${joystickRight.dx}px,${joystickRight.dy}px)`;
+                    player.angle = ang; shoot();
+                }
+                if((type=='end'||type=='cancel') && t.identifier==joystickRight.id) { joystickRight.active=false; stickR.style.transform=`translate(0,0)`; }
+            }
+        }
+        document.addEventListener('touchstart', e=>handleTouch(e,'start'), {passive:false});
+        document.addEventListener('touchmove', e=>handleTouch(e,'move'), {passive:false});
+        document.addEventListener('touchend', e=>handleTouch(e,'end'), {passive:false});
+
+        function loop() { if(gameRunning) { update(); draw(); requestAnimationFrame(loop); } }
+        loadData();
+    </script>
+</body>
+</html>
